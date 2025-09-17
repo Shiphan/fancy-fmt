@@ -4,42 +4,32 @@ macro_rules! args_eq {
     };
 }
 
+macro_rules! test_compatibility {
+    ($($arg:tt)*) => {
+        args_eq!(fancy_fmt::format_args!($($arg)*), std::format_args!($($arg)*))
+    };
+}
+
 #[test]
 fn compatibility() {
     let foo = "abc";
-    args_eq!(fancy_fmt::format_args!("{foo}"), std::format_args!("{foo}"));
-    args_eq!(
-        fancy_fmt::format_args!("{foo }"),
-        std::format_args!("{foo }")
-    );
-    args_eq!(
-        fancy_fmt::format_args!("{foo:?}"),
-        std::format_args!("{foo:?}")
-    );
-    args_eq!(
-        fancy_fmt::format_args!("{foo:? }"),
-        std::format_args!("{foo:? }")
-    );
-    args_eq!(
-        fancy_fmt::format_args!("{a}", a = foo),
-        std::format_args!("{a}", a = foo)
-    );
-    args_eq!(
-        fancy_fmt::format_args!("{}", foo),
-        std::format_args!("{}", foo)
-    );
-    args_eq!(
-        fancy_fmt::format_args!("{}", foo,),
-        std::format_args!("{}", foo,)
-    );
-    args_eq!(
-        fancy_fmt::format_args!("{}{0}", foo),
-        std::format_args!("{}{0}", foo)
-    );
-    args_eq!(
-        fancy_fmt::format_args!("{1}{}", foo, 1),
-        std::format_args!("{1}{}", foo, 1)
-    );
+    test_compatibility!("{foo}");
+    test_compatibility!("{foo }");
+    test_compatibility!("{foo:?}");
+    test_compatibility!("{foo:? }");
+    test_compatibility!("{a}", a = foo);
+    test_compatibility!("{}", foo);
+    test_compatibility!("{}", foo,);
+    test_compatibility!("{}{0}", foo);
+    test_compatibility!("{1}{}", foo, 1);
+}
+
+// TODO: this macro breaks the format_args macro
+#[allow(unused_macros)]
+macro_rules! test_new {
+    (($($x:tt)*), ($($y:tt)*)) => {
+        args_eq!(fancy_fmt::format_args!($($x)*), std::format_args!($($y)*))
+    };
 }
 
 #[test]
@@ -48,10 +38,8 @@ fn new_things() {
     let bar = "bar";
 
     // function call
-    args_eq!(
-        fancy_fmt::format_args!("{foo()}"),
-        std::format_args!("{}", foo())
-    );
+    // test_new!(("{foo()}"), ("{}", foo()));
+    args_eq!(fancy_fmt::format_args!("{foo()}"),std::format_args!("{}",foo()));
 
     // function call and move parameters
     args_eq!(
@@ -67,31 +55,36 @@ fn new_things() {
         fancy_fmt::format_args!("{id(\"hi\")}"),
         std::format_args!("{}", id("hi"))
     );
-    // TODO:
-    // args_eq!(
-    //     fancy_fmt::format_args!("{String::from(\"foo\")}"),
-    //     std::format_args!("{}", String::from("foo"))
-    // );
+    args_eq!(
+        fancy_fmt::format_args!("{(String::from(\"foo\"))}"),
+        std::format_args!("{}", String::from("foo"))
+    );
+    args_eq!(
+        fancy_fmt::format_args!("{\"foo\".to_owned()}"),
+        std::format_args!("{}", "foo".to_owned())
+    );
 
-    // TODO:
     // full expression
-    // args_eq!(
-    //     fancy_fmt::format_args!("{({let baz = \"baz\"; baz})}"),
-    //     std::format_args!(
-    //         "{}",
-    //         ({
-    //             let baz = "baz";
-    //             baz
-    //         })
-    //     )
-    // );
-    // args_eq!(
-    //     fancy_fmt::format_args!("{({let baz = \"baz\"; baz}):?}"),
-    //     std::format_args!("{}", {
-    //         let baz = "baz";
-    //         baz
-    //     })
-    // );
+    args_eq!(
+        fancy_fmt::format_args!("{({let baz = \"baz\"; baz})}"),
+        std::format_args!(
+            "{}",
+            ({
+                let baz = "baz";
+                baz
+            })
+        )
+    );
+    args_eq!(
+        fancy_fmt::format_args!("{({let baz = \"baz\"; baz}):?}"),
+        std::format_args!(
+            "{:?}",
+            ({
+                let baz = "baz";
+                baz
+            })
+        )
+    );
 
     // field in struct
     struct S {

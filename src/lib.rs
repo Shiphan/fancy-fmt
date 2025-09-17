@@ -177,7 +177,7 @@ impl TryFrom<Arguments> for StdArguments {
             }
 
             // argument is expr and not identifier, move pexr to parameter */
-            let expr = syn::parse_str::<syn::Expr>(token)?;
+            let (expr, token_end) = parse_expr(remain)?;
             format_string_parts.push(FormatStringPart::Str(
                 &format_string[start..cursor + token_start],
             ));
@@ -211,25 +211,18 @@ impl TryFrom<Arguments> for StdArguments {
             }
         }
 
-        // panic!("format_string: {}",format_string_parts
-        //             .into_iter()
-        //             .map(|x| match x {
-        //                 FormatStringPart::Str(x) => x,
-        //                 FormatStringPart::Int(x) => x.to_string(),
-        //             })
-        //             .collect::<String>()
-        //             .as_str());
-
-        Ok(Self {
-            format_string: syn::LitStr::new(
-                format_string_parts
+        let format_string = format_string_parts
                     .into_iter()
                     .map(|x| match x {
                         FormatStringPart::Str(x) => Cow::from(x),
                         FormatStringPart::Int(x) => Cow::from(x.to_string()),
                     })
-                    .collect::<String>()
-                    .as_str(),
+                    .collect::<String>() ;
+        // panic!("format_string: {}", format_string);
+
+        Ok(Self {
+            format_string: syn::LitStr::new(
+                &format_string,
                 value.format_string.span(),
             ),
             parameters: std_parameters,
@@ -256,4 +249,17 @@ impl ToTokens for StdArguments {
 enum FormatStringPart<'a> {
     Str(&'a str),
     Int(usize),
+}
+
+fn parse_expr(s: &str) -> syn::Result<(syn::Expr, usize)> {
+    match syn::parse_str(s) {
+        Ok(expr) => Ok((expr, s.len())),
+        Err(err) => {
+            if s.len() == 0 {
+                Err(err)
+            } else {
+                parse_expr(&s[..s.len() - 1]).map_err(|_| err)
+            }
+        }
+    }
 }
